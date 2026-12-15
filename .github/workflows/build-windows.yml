@@ -1,0 +1,27 @@
+name: Build Windows package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build LOLauncher.zip
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LOLauncher-windows-x64
+          path: dist/LOLauncher.zip

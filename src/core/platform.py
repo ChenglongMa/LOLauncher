@@ -1,17 +1,13 @@
 import ctypes
 import locale
-import os
 import re
 import socket
-import string
 import subprocess
 import threading
 import time
 import webbrowser
 from ctypes import wintypes
 from typing import Callable
-
-import mouse
 
 from core.constants import HOST, PORT
 
@@ -29,16 +25,6 @@ def get_window_size(hwnd: int) -> tuple[int, int] | None:
     if ctypes.windll.user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
         return rect.right - rect.left, rect.bottom - rect.top
     return None
-
-
-def get_drives() -> list[str]:
-    drives = []
-    bitmask = ctypes.windll.kernel32.GetLogicalDrives()
-    for letter in string.ascii_uppercase:
-        if bitmask & 1:
-            drives.append(letter + ":\\")
-        bitmask >>= 1
-    return drives
 
 
 def is_running(process_name: str) -> int | None:
@@ -62,6 +48,8 @@ def is_foreground_window(pid: int) -> bool:
 
 
 def bring_to_foreground(pid: int) -> None:
+    import mouse
+
     def enum_windows_proc(hwnd, lparam):
         pid_window = wintypes.DWORD()
         ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid_window))
@@ -78,14 +66,6 @@ def bring_to_foreground(pid: int) -> None:
 
 def open_web(url: str) -> None:
     webbrowser.open(url)
-
-
-def open_repo_page(repo_name: str) -> None:
-    webbrowser.open(f"https://github.com/{repo_name}")
-
-
-def open_homepage() -> None:
-    webbrowser.open("https://chenglongma.com")
 
 
 def show_existing_instance() -> bool:
@@ -130,13 +110,8 @@ def singleton(mutex_name: str = "LOLauncher") -> bool:
     return True
 
 
-def launch_explorer(path: str) -> None:
-    subprocess.run(["explorer.exe", os.path.normpath(path)], check=False)
-
-
 def send_text(text: str, keyboard_module) -> None:
     keyboard_module.send("enter")
     time.sleep(0.05)
     keyboard_module.write(text)
     keyboard_module.send("enter")
-

@@ -26,7 +26,7 @@ def read_quick_chat_file(file_path: str = QUICK_CHAT_FILENAME) -> list[str]:
 
 
 def create_quick_chat_file(config_filename: str) -> str:
-    directory = config_filename if os.path.isdir(config_filename) else os.path.dirname(config_filename)
+    directory = config_filename if os.path.isdir(config_filename) else os.path.dirname(os.path.abspath(config_filename))
     os.makedirs(directory, exist_ok=True)
     file_path = os.path.join(directory, "quick_chat.txt")
     if not os.path.exists(file_path):
@@ -57,4 +57,3 @@ def send_text_to_lol_chat(text: str, lock: threading.Lock, pid: int | None = Non
 
         print(f"Sending text to pid {pid}")
         send_text(text, keyboard)
-

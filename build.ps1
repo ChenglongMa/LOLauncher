@@ -45,6 +45,8 @@ $InstallerArgsDebug = @(
 #    ".\src\assets\*.pdf;.\assets",
     "--collect-data",
     "sv_ttk",
+    "--hidden-import",
+    "mouse",
     "--paths",
     ".\src",
     "--clean",
