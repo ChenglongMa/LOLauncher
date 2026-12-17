@@ -22,6 +22,3 @@ CONFIG_DIR = os.path.join(HOME_DIR, ".lolauncher")
 CONFIG_FILENAME = os.path.join(CONFIG_DIR, "config.json")
 GUI_CONFIG_FILENAME = os.path.join(CONFIG_DIR, "gui_config.json")
 QUICK_CHAT_FILENAME = os.path.join(CONFIG_DIR, "quick_chat.txt")
-
-HOST = "127.0.0.1"
-PORT = 65432

@@ -1,15 +1,11 @@
 import ctypes
 import locale
 import re
-import socket
 import subprocess
-import threading
 import time
 import webbrowser
 from ctypes import wintypes
-from typing import Callable
-
-from core.constants import HOST, PORT
+from contextlib import contextmanager
 
 
 def get_primary_work_area() -> tuple[int, int, int, int] | None:
@@ -68,46 +64,40 @@ def open_web(url: str) -> None:
     webbrowser.open(url)
 
 
-def show_existing_instance() -> bool:
+@contextmanager
+def instance_event(name: str = r"Local\LOLauncher.Show"):
+    """Yield a nonblocking show-request check, or signal the first instance."""
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateEventW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel.CreateEventW.restype = wintypes.HANDLE
+    kernel.SetEvent.argtypes = [wintypes.HANDLE]
+    kernel.SetEvent.restype = wintypes.BOOL
+    kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel.WaitForSingleObject.restype = wintypes.DWORD
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.CloseHandle.restype = wintypes.BOOL
+
+    # Auto-reset keeps a request pending even while the first window initializes.
+    handle = kernel.CreateEventW(None, False, False, name)
+    error = ctypes.get_last_error()
+    if not handle:
+        raise ctypes.WinError(error)
     try:
-        with socket.create_connection((HOST, PORT), timeout=1) as conn:
-            conn.sendall(b"SHOW_YOURSELF\n")
-            print("Another instance is running, message sent.")
-        return True
-    except Exception:
-        return False
+        if error == 183:  # ERROR_ALREADY_EXISTS
+            if not kernel.SetEvent(handle):
+                raise ctypes.WinError(ctypes.get_last_error())
+            yield None
+            return
 
+        def show_requested() -> bool:
+            result = kernel.WaitForSingleObject(handle, 0)
+            if result == 0xFFFFFFFF:  # WAIT_FAILED
+                raise ctypes.WinError(ctypes.get_last_error())
+            return result == 0  # WAIT_OBJECT_0
 
-def start_server(on_message_callback: Callable[[str], None]) -> threading.Thread:
-    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server_socket.bind((HOST, PORT))
-    server_socket.listen(1)
-
-    def handle_client(conn, addr):
-        with conn:
-            while True:
-                data = conn.recv(1024)
-                if not data:
-                    break
-                message = data.decode("utf-8").strip()
-                on_message_callback(message)
-
-    def listen_loop():
-        while True:
-            conn, addr = server_socket.accept()
-            threading.Thread(target=handle_client, args=(conn, addr), daemon=True).start()
-
-    thread = threading.Thread(target=listen_loop, daemon=True)
-    thread.start()
-    return thread
-
-
-def singleton(mutex_name: str = "LOLauncher") -> bool:
-    mutex = ctypes.windll.kernel32.CreateMutexW(None, False, mutex_name)
-    if ctypes.windll.kernel32.GetLastError() == 183:
-        return False
-    return True
+        yield show_requested
+    finally:
+        kernel.CloseHandle(handle)
 
 
 def send_text(text: str, keyboard_module) -> None:
